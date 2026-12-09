@@ -2,28 +2,31 @@
 
 # 🎧 song-vibes-check
 
-**Микросервис на Go, который сравнивает две песни по жанровым тегам MusicBrainz и объясняет, почему они похожи (или нет).**
+**Сравнение песен, поиск похожих треков и эксперименты с музыкальными эмбеддингами**
+
+Go API объясняет сходство треков по тегам MusicBrainz. Отдельный Python-пайплайн исследует классификацию жанров и поиск соседей на FMA Small.
 
 [![CI](https://github.com/mindcapp/song-vibes-check/actions/workflows/deploy.yml/badge.svg)](https://github.com/mindcapp/song-vibes-check/actions)
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-cache-DC382D?style=flat-square&logo=redis&logoColor=white)
-![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?style=flat-square&logo=prometheus&logoColor=white)
-![Grafana](https://img.shields.io/badge/Grafana-dashboard-F46800?style=flat-square&logo=grafana&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-ML%20research-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
 
-[Как это работает](#-как-это-работает) •
-[Быстрый старт](#-быстрый-старт) •
-[API](#-api) •
-[Конфигурация](#%EF%B8%8F-конфигурация) •
-[Мониторинг](#-мониторинг) •
-[Деплой](#-деплой) •
-[Ограничения](#%EF%B8%8F-ограничения)
+[🚀 Быстрый старт](#quick-start) · [📡 API](#api) · [🔎 Поиск треков](#track-search) · [🧪 ML-эксперименты](#ml-experiments)
+
+[🧭 Архитектура](#architecture) · [📊 Аналитика](#analytics) · [⚙️ Настройки](#configuration) · [📈 Мониторинг](#monitoring) · [📦 Деплой](#deployment) · [⚠️ Ограничения](#limitations)
 
 </div>
 
 ---
 
-##  Возможности
+| Раздел | Что внутри |
+|---|---|
+| 🎵 [Сравнение песен](#api) | Жанровая близость по MusicBrainz, общие теги и объяснение оценки |
+| 🔎 [Поиск похожих треков](#track-search) | Векторный поиск в Qdrant, фильтр по исполнителю и карта треков |
+| 🧪 [Исследование на FMA Small](#ml-experiments) | Классификация жанров и сравнение PCA с эмбеддингами PyTorch MLP |
+| 📊 [Аналитика прослушиваний](#analytics) | События плеера в Redpanda и ClickHouse, реранжирование по переходам |
+
+## ✨ Возможности
 
 - **Два счёта схожести:** классический Jaccard по множествам тегов и взвешенный — по долям голосов MusicBrainz.
 - **Объяснимый ответ:** общие теги, теги только одной из песен, источник тегов и флаг `low_data`, если данных мало.
@@ -33,7 +36,45 @@
 - **Бережное отношение к MusicBrainz:** лимит 1 запрос/с, один повтор при `503` с учётом `Retry-After`, корректный `User-Agent`.
 - **Наблюдаемость:** структурные JSON-логи (`log/slog`), метрики Prometheus, готовый дашборд Grafana.
 
-##  Как это работает?
+<a name="ml-experiments"></a>
+<a name="ml-эксперимент-на-fma-small"></a>
+
+## 🧪 ML-эксперименты на FMA Small
+
+**8 000 треков · 8 жанров · 5 внешних фолдов по исполнителям**
+
+### Поиск соседей по эмбеддингам
+
+| Представление | SameGenre@5 | nDCG@10 |
+|---|---:|---:|
+| Random | 12,12% | 0,121 |
+| StandardScaler 518D | 31,49% | 0,309 |
+| PCA 64D | 31,31% | 0,307 |
+| **PyTorch MLP 64D** | **40,77%** | **0,408** |
+
+MLP дала **+9,46 п.п. по SameGenre@5** относительно PCA. Парный 95%-й bootstrap-интервал по исполнителям — от +8,30 до +10,63 п.п. SameGenre@5 измеряет долю треков того же жанра в топ-5. Бенчмарк проведён на ранее исследованных фолдах FMA Small. Для оценки пользовательских рекомендаций нужны отдельные данные.
+
+<p align="center">
+  <img src="docs/figures/retrieval-comparison.png" width="860" alt="Сравнение SameGenre@5, MRR и nDCG@10 для Random, исходных признаков, PCA и MLP на пяти фолдах">
+</p>
+
+🔗 [Протокол и анализ ошибок](https://github.com/mindcapp/song-vibes-check/blob/ff53eb691affa1b2803910ae7b321988cf6233ab/pipeline/retrieval/README.md) · [PCA/UMAP-проекции](https://github.com/mindcapp/song-vibes-check/blob/ff53eb691affa1b2803910ae7b321988cf6233ab/pipeline/retrieval/figures/held-out-projections.png)
+
+### Классификация жанров
+
+| Модель | Accuracy | Macro-F1 |
+|---|---:|---:|
+| Logistic Regression | 0,519 ± 0,017 | 0,508 ± 0,014 |
+| **CatBoost** | **0,545 ± 0,024** | **0,537 ± 0,022** |
+| PyTorch MLP с вложенным выбором регуляризации | 0,529 ± 0,022 | 0,518 ± 0,021 |
+
+CatBoost лидировал на всех пяти фолдах. В отчёте — сравнение трёх уровней регуляризации MLP, кривые обучения, ошибки по жанрам и команды запуска на Intel Mac.
+
+🔗 [Эксперимент по классификации](pipeline/classifier/PYTORCH.md)
+
+<a name="architecture"></a>
+
+## 🧭 Как это работает
 
 ```mermaid
 flowchart LR
@@ -54,7 +95,9 @@ flowchart LR
 3. Теги нормализуются, мусор отбрасывается.
 4. Считаются `genre_score` (Jaccard) и `weighted_score` (weighted Jaccard по долям голосов внутри трека).
 
-##  Быстрый старт
+<a name="quick-start"></a>
+
+## 🚀 Быстрый старт
 
 **Требования:** Docker и Docker Compose.
 
@@ -79,7 +122,7 @@ docker compose up --build -d
 > mood-service тяжёлый (PyTorch) и требует ключ Genius API, поэтому запускается только по запросу:
 > `GENIUS_API_KEY=... docker compose --profile mood up --build`
 
-> Поиск похожих треков нужен Qdrant, он тоже запускается по запросу — см. [Поиск похожих треков](#-поиск-похожих-треков).
+> Поиск похожих треков нужен Qdrant, он тоже запускается по запросу — см. [Поиск похожих треков](#track-search).
 
 **Без Docker:**
 
@@ -89,7 +132,9 @@ go run ./cmd/server
 
 Без `REDIS_URL` сервис работает без кэша.
 
-##  API
+<a name="api"></a>
+
+## 📡 API
 
 | Метод | Путь       | Назначение                         |
 | ----- | ---------- | ---------------------------------- |
@@ -149,6 +194,8 @@ curl -s -X POST localhost:8080/compare \
 | `422` | песня найдена, но у неё нет тегов |
 | `502` | MusicBrainz недоступен; приходит заголовок `Retry-After` |
 | `500` | внутренняя ошибка (паника перехватывается и пишется в лог со стеком) |
+
+<a name="track-search"></a>
 
 ## 🔎 Поиск похожих треков
 
@@ -331,17 +378,7 @@ Qdrant (`scroll`) и перечитываются раз в 10 минут. Те�
 | `502` | Qdrant недоступен или не ответил вовремя; приходит `Retry-After` |
 | `503` | поиск не настроен: не задан `QDRANT_URL` |
 
-## ML-эксперимент на FMA Small
-
-Сравнили три семейства жанровых классификаторов на 8 000 треках с пятью общими внешними фолдами по исполнителю.
-
-| Модель | Accuracy | Macro-F1 |
-|---|---:|---:|
-| Logistic Regression | 0.519 ± 0.017 | 0.508 ± 0.014 |
-| CatBoost | **0.545 ± 0.024** | **0.537 ± 0.022** |
-| PyTorch MLP с вложенным выбором регуляризации | 0.529 ± 0.022 | 0.518 ± 0.021 |
-
-CatBoost лидировал на всех пяти фолдах. Сравнение трёх фиксированных уровней регуляризации MLP, кривые обучения, ошибки по жанрам и команды запуска на Intel Mac доступны в [отчёте об эксперименте](pipeline/classifier/PYTORCH.md).
+<a name="analytics"></a>
 
 ## 📊 События и аналитика
 
@@ -418,7 +455,9 @@ docker compose -f lab-events/docker-compose.yml exec clickhouse \
 | `429` | буфер отправки переполнен (брокер недоступен или не успевает); приходит `Retry-After` |
 | `503` | события не настроены (`REDPANDA_BROKERS` пуст) или сервер останавливается |
 
-##  Конфигурация
+<a name="configuration"></a>
+
+## ⚙️ Конфигурация
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
@@ -448,7 +487,9 @@ docker compose -f lab-events/docker-compose.yml exec clickhouse \
 
 Ошибки MusicBrainz в кэш не попадают.
 
-##  Мониторинг
+<a name="monitoring"></a>
+
+## 📈 Мониторинг
 
 Дашборд Grafana подключается автоматически через provisioning.
 
@@ -471,7 +512,7 @@ docker compose -f lab-events/docker-compose.yml exec clickhouse \
 
 Неизвестные пути сводятся к `other`, чтобы сканеры не раздували число рядов.
 
-##  Тесты
+## 🧰 Тесты
 
 ```bash
 go test -race ./...
@@ -479,7 +520,9 @@ go test -race ./...
 
 Тесты не ходят в живой MusicBrainz: клиент проверяется на `httptest`-сервере и записанной фикстуре ответа. Для ручной проверки на живых данных есть `scripts/smoke.sh`.
 
-## Деплой
+<a name="deployment"></a>
+
+## 📦 Деплой
 
 Прод — бинарь под systemd на VPS, за nginx с TLS. GitHub Actions:
 
@@ -488,6 +531,8 @@ go test -race ./...
 
 Пошаговая первичная настройка сервера (пользователь, systemd-юнит, sudoers, nginx и certbot) — в [`deploy/`](deploy/).
 
+<a name="limitations"></a>
+
 ## ⚠️ Ограничения
 
 - **Данные MusicBrainz краудсорсные.** Теги и голоса меняются, у малоизвестных треков их может не быть совсем.
@@ -495,7 +540,7 @@ go test -race ./...
 - **Стабильность опирается на фильтр `tag:*`** в поиске MusicBrainz — это поведение поисковика, а не гарантия API.
 - **Составные теги не пересекаются с простыми:** `british rock` и `rock` считаются разными.
 
-##  Roadmap
+## 🗺️ Roadmap
 
 - [x] Нормализация тегов и взвешенная схожесть
 - [x] Redis-кэш, singleflight, деградация без Redis
@@ -504,7 +549,7 @@ go test -race ./...
 - [ ] Redis на VPS
 - [ ] Связка с mood-service для сравнения по настроению текста
 
-##  Стек
+## 🧱 Стек
 
 **Go 1.26** · `net/http` · `log/slog` · **Redis** (`go-redis/v9`) · **Prometheus** · **Grafana** · **Docker Compose** · **GitHub Actions** · systemd · nginx
 
