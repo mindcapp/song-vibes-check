@@ -11,6 +11,8 @@
 | `nested.py` | вложенная CV по исполнителю: LogReg (подбор `C`) и CatBoost (подбор depth / learning rate) |
 | `errors.py` | разбор ошибок по out-of-fold предсказаниям: confusion matrix, F1 по жанрам, Instrumental без Blue Dot Sessions |
 
+Эксперимент с MLP, сравнение на общих outer folds и инструкции запуска на Intel Mac описаны в [PyTorch-эксперименте](PYTORCH.md).
+
 ## Запуск
 
 ```bash

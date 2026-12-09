@@ -80,4 +80,3 @@ def test_feature_group_importance_sums_by_librosa_feature():
     assert list(imp["by_feature"]) == ["zcr", "mfcc"]
     assert imp["by_feature"]["mfcc"] == {"total": 40.0, "n_columns": 2, "per_column": 20.0}
     assert imp["by_statistic"] == {"mean": 70.0, "std": 30.0}
-
