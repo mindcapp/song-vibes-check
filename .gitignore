@@ -14,3 +14,4 @@ pipeline/output/
 __pycache__/
 .pytest_cache/
 pipeline/.venv-pytorch/
+pipeline/.venv-retrieval/
