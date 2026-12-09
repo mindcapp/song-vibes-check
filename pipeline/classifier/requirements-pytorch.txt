@@ -1,0 +1,10 @@
+# Intel macOS CPU-only research environment. Keep the existing classifier venv separate.
+numpy==1.26.4
+torch==2.2.2
+scipy==1.13.1
+pandas==2.3.3
+scikit-learn==1.6.1
+joblib==1.5.3
+threadpoolctl==3.7.0
+matplotlib==3.9.4
+pytest==8.4.2

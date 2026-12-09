@@ -13,3 +13,4 @@ pipeline/.venv-classifier/
 pipeline/output/
 __pycache__/
 .pytest_cache/
+pipeline/.venv-pytorch/

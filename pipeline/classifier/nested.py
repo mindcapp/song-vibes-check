@@ -42,6 +42,7 @@ class Tuned:
     params: Dict[str, Any]           # chosen hyper-parameters
     inner_f1: float                  # mean inner-CV F1-macro of the chosen params
     inner_groups: List[Tuple[List[str], List[str]]] = field(default_factory=list)  # (fit, val) artists
+    details: Dict[str, Any] = field(default_factory=dict)
 
 
 Tuner = Callable[[np.ndarray, np.ndarray, np.ndarray], Tuned]
@@ -123,31 +124,58 @@ def _predict(model: Any, x: np.ndarray) -> np.ndarray:
 def nested_cv(x: np.ndarray, y: np.ndarray, groups: np.ndarray, tuner: Tuner,
               outer: Optional[GroupKFold] = None) -> Dict[str, Any]:
     """Run the outer loop. The tuner only ever receives the outer training rows."""
+    return nested_cv_many(x, y, groups, lambda _fold, x, y, groups: {
+        "model": tuner(x, y, groups)
+    }, outer)["model"]
+
+
+def nested_cv_many(
+    x: np.ndarray, y: np.ndarray, groups: np.ndarray,
+    tune: Callable[[int, np.ndarray, np.ndarray, np.ndarray], Dict[str, Tuned]],
+    outer: Optional[GroupKFold] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Evaluate models chosen in each outer train fold on a common held-out fold."""
     outer = outer or make_cv("group_artist")
-    oof = np.empty(len(y), dtype=object)
-    folds, models = [], []
+    results: Dict[str, Dict[str, Any]] = {}
+    seen = np.zeros(len(y), dtype=bool)
     for k, (train, test) in enumerate(outer.split(x, y, groups)):
-        t0 = time.time()
-        tuned = tuner(x[train], y[train], groups[train])
-        pred_test = _predict(tuned.model, x[test])
-        oof[test] = pred_test
-        test_f1 = f1_score(y[test], pred_test, average="macro")
-        train_f1 = f1_score(y[train], _predict(tuned.model, x[train]), average="macro")
-        folds.append({
-            "fold": k, "params": tuned.params, "inner_f1_macro": tuned.inner_f1,
-            "test_f1_macro": float(test_f1), "train_f1_macro": float(train_f1),
-            "n_train": int(len(train)), "n_test": int(len(test)),
-            "test_artists_in_train": int(len(set(groups[test]) & set(groups[train]))),
-            # artists of the outer test fold seen anywhere during tuning: must be 0
-            "test_artists_in_tuning": int(len(set(groups[test]) & {
-                a for fit_g, val_g in tuned.inner_groups for a in fit_g + val_g})),
-            "inner_groups": tuned.inner_groups,
-            "test_index": test.tolist(),
-        })
-        models.append(tuned.model)
-        log.info("fold %d: %s inner %.3f test %.3f train %.3f (%.0fs)", k, tuned.params,
-                 tuned.inner_f1, test_f1, train_f1, time.time() - t0)
-    return {"folds": folds, "oof_pred": oof.astype(str).tolist(), "models": models}
+        test_artists = set(groups[test])
+        if seen[test].any() or test_artists.intersection(groups[train]):
+            raise ValueError(f"outer fold {k} overlaps by artist or repeats test rows")
+        seen[test] = True
+        t0 = time.perf_counter()
+        variants = tune(k, x[train], y[train], groups[train])
+        if not variants or (k and variants.keys() != results.keys()):
+            raise ValueError("the tuner must return the same models for every fold")
+        for name, tuned in variants.items():
+            tuning_artists = {artist for fit, val in tuned.inner_groups for artist in fit + val}
+            if test_artists & tuning_artists:
+                raise ValueError(f"outer fold {k} artists reached tuning for {name}")
+            if k == 0:
+                results[name] = {
+                    "folds": [], "oof_pred": np.empty(len(y), dtype=object), "models": [],
+                }
+            result = results[name]
+            pred_test = _predict(tuned.model, x[test])
+            result["oof_pred"][test] = pred_test
+            test_f1 = f1_score(y[test], pred_test, average="macro")
+            train_f1 = f1_score(y[train], _predict(tuned.model, x[train]), average="macro")
+            result["folds"].append({
+                "fold": k, "params": tuned.params, "inner_f1_macro": tuned.inner_f1,
+                "test_f1_macro": float(test_f1), "train_f1_macro": float(train_f1),
+                "n_train": int(len(train)), "n_test": int(len(test)),
+                "test_artists_in_train": 0, "test_artists_in_tuning": 0,
+                "inner_groups": tuned.inner_groups, "test_index": test.tolist(),
+                **tuned.details,
+            })
+            result["models"].append(tuned.model)
+            log.info("fold %d %s: %s inner %.3f test %.3f train %.3f (%.1fs)", k, name,
+                     tuned.params, tuned.inner_f1, test_f1, train_f1, time.perf_counter() - t0)
+    if not seen.all():
+        raise ValueError("outer evaluation must predict every row exactly once")
+    for result in results.values():
+        result["oof_pred"] = result["oof_pred"].astype(str).tolist()
+    return results
 
 
 def summarize(folds: List[Dict[str, Any]]) -> Dict[str, float]:
