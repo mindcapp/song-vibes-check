@@ -55,10 +55,10 @@ Go API объясняет сходство треков по тегам MusicBra
 MLP дала **+9,46 п.п. по SameGenre@5** относительно PCA. Парный 95%-й bootstrap-интервал по исполнителям — от +8,30 до +10,63 п.п. SameGenre@5 измеряет долю треков того же жанра в топ-5. Бенчмарк проведён на ранее исследованных фолдах FMA Small. Для оценки пользовательских рекомендаций нужны отдельные данные.
 
 <p align="center">
-  <img src="docs/figures/retrieval-comparison.png" width="860" alt="Сравнение SameGenre@5, MRR и nDCG@10 для Random, исходных признаков, PCA и MLP на пяти фолдах">
+  <img src="pipeline/retrieval/figures/retrieval-comparison.png" width="860" alt="Сравнение SameGenre@5, MRR и nDCG@10 для Random, исходных признаков, PCA и MLP на пяти фолдах">
 </p>
 
-🔗 [Протокол и анализ ошибок](https://github.com/mindcapp/song-vibes-check/blob/ff53eb691affa1b2803910ae7b321988cf6233ab/pipeline/retrieval/README.md) · [PCA/UMAP-проекции](https://github.com/mindcapp/song-vibes-check/blob/ff53eb691affa1b2803910ae7b321988cf6233ab/pipeline/retrieval/figures/held-out-projections.png)
+🔗 [Протокол и анализ ошибок](pipeline/retrieval/README.md) · [PCA/UMAP-проекции](pipeline/retrieval/figures/held-out-projections.png)
 
 ### Классификация жанров
 
