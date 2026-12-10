@@ -1,0 +1,42 @@
+name: Python pipeline
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    defaults:
+      run:
+        working-directory: pipeline
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            pipeline/classifier/requirements-pytorch.txt
+            pipeline/retrieval/requirements.txt
+
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.2.2
+          python -m pip install -r retrieval/requirements.txt
+          python -m pip check
+          python -c "import torch; assert torch.version.cuda is None"
+
+      - name: Run pipeline tests
+        run: python -m pytest -ra
