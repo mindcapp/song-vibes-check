@@ -94,3 +94,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 \
 ```
 
 Benchmark занял 23 с, включая загрузку признаков, проверки checkpoints и bootstrap. В каталоге результатов лежат `run.json`, `summary.csv`, `folds.csv`, `genres.csv`, `fold-genres.csv`, `paired-intervals.csv` и `queries.csv` с первыми десятью ID соседей каждого запроса. Для Random косинус отсутствует. Повтор benchmark воспроизвёл побитово все CSV и входные данные проекций. В проверке top-10 просмотрено 320 000 соседей. Все они из того же фолда и от другого исполнителя, без повторов внутри ответа. Локально прошли все 25 тестов.
+
+GitHub Actions запускает тесты пайплайна на Linux с Python 3.11 и CPU-сборкой PyTorch. Тесты используют синтетические данные и небольшие checkpoints, созданные во время запуска. Для полного бенчмарка нужны FMA metadata и результаты обучения из PR #10.

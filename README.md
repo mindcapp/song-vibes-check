@@ -7,6 +7,7 @@
 Go API объясняет сходство треков по тегам MusicBrainz. Отдельный Python-пайплайн исследует классификацию жанров и поиск соседей на FMA Small.
 
 [![CI](https://github.com/mindcapp/song-vibes-check/actions/workflows/deploy.yml/badge.svg)](https://github.com/mindcapp/song-vibes-check/actions)
+[![Python pipeline](https://github.com/mindcapp/song-vibes-check/actions/workflows/python-pipeline.yml/badge.svg)](https://github.com/mindcapp/song-vibes-check/actions/workflows/python-pipeline.yml)
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-ML%20research-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
